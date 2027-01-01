@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canlı TV</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!--
   Whale OS 2.x tarayıcısı Chromium 77 tabanlıdır. Bu dosyada bilerek eski sözdizimi kullanılır:
   ?. ?? replaceAll, CSS clamp()/min()/max()/inset ve flex "gap" KULLANMAYIN; televizyonda çalışmaz.
@@ -12,9 +13,9 @@
   :root { --zemin:#070b14; --yuzey:#121a2b; --cizgi:#2c3a57; --yazi:#ffffff; --soluk:#c3cde0; --vurgu:#ffb400; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html { font-size:30px; }
-  @media (max-width:700px) { html { font-size:19px; } }   /* yalnızca telefonda deneme için */
+  @media (max-width:700px), (max-height:500px) { html { font-size:19px; } }   /* telefon */
   @media (min-width:1600px) { html { font-size:38px; } }
-  html, body { width:100%; height:100%; overflow:hidden; background:#000; }
+  html, body { overscroll-behavior:none; width:100%; height:100%; overflow:hidden; background:#000; }
   body { font-family:Roboto, "Noto Sans", Arial, sans-serif; font-weight:700; color:var(--yazi); line-height:1.2;
          -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   .gizli { display:none !important; }
@@ -64,6 +65,24 @@
   #bos { font-size:1.3rem; line-height:1.4; padding:1.5rem .6rem; }
   #yardim { flex:none; font-size:1rem; display:flex; align-items:center; height:2rem; }
   #yardim i { flex:none; width:1.1rem; height:1.1rem; border-radius:50%; background:#ffe000; margin:0 .5rem 0 .2rem; }
+
+  /* ---- Telefon, dik tutuş: üstte yayın, altta sürekli açık liste. Televizyon hiçbir zaman dik olmaz. ---- */
+  .tamListe { overflow-y:auto !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  .tamListe + #yardim i { display:none; }
+  .satir.sorunlu .ad, .satir.sorunlu .logo { opacity:.55; }
+  @media (orientation:portrait) {
+    #video, #mesaj { height:56.25vw; }
+    #mesaj { padding:.6rem; }
+    #mesajBaslik { font-size:1.25rem; }
+    #mesajAlt { font-size:.9rem; margin-top:.5rem; }
+    #menu { top:56.25vw; width:100%; border-right:0; padding:.5rem; }
+    #bilgi { top:.5rem; right:.5rem; padding:.3rem .6rem; border-width:2px; }
+    #bilgiNo { font-size:1.6rem; margin-right:.5rem; }
+    #bilgiAd { font-size:1rem; }
+    #ses { top:calc(56.25vw - 3rem); bottom:auto; }
+    #ses span { font-size:1.05rem; padding:.4rem .8rem; }
+    #yardim { font-size:.85rem; }
+  }
 </style>
 </head>
 <body>
@@ -72,7 +91,7 @@
 <div id="mesaj" class="gizli" role="status"><div id="mesajBaslik"></div><div id="mesajAlt"></div></div>
 <div id="tani" class="gizli"></div>
 <div id="bilgi" class="gizli"><div id="bilgiNo"></div><div id="bilgiAd"></div></div>
-<div id="ses" class="gizli"><span>Sesi açmak için OK tuşuna basın</span></div>
+<div id="ses" class="gizli"><span id="sesYazi">Sesi açmak için OK tuşuna basın</span></div>
 
 <div id="menu" class="gizli">
   <div id="kategoriler"><div id="katOnce"></div><div id="katSimdi"></div><div id="katSonra"></div></div>
@@ -84,9 +103,14 @@
 (function () {
   'use strict';
 
+  var UA = navigator.userAgent;
+  var TELEFON = /iPhone|iPod|Android.*Mobile/i.test(UA) && !/TV|Whale|BRAVIA|AFT/i.test(UA) && navigator.maxTouchPoints > 0;
+  var IPHONE = TELEFON && /iPhone|iPod/i.test(UA);
+
   /* Listedeki http:// yayınlar HTTPS sayfada engellendiği için kendi alan adımızda HTTP sürüme geçilir.
-     ?http işareti, sunucu yeniden HTTPS'e yönlendirirse sonsuz döngüyü önler. */
-  if (location.protocol === 'https:' && location.hostname === 'tv.ofemed.com.tr' && !/[?&]http\b/.test(location.search)) {
+     ?http işareti, sunucu yeniden HTTPS'e yönlendirirse sonsuz döngüyü önler.
+     Telefon tarayıcıları adresi zaten HTTPS'e çevirdiği için orada denenmez. */
+  if (!TELEFON && location.protocol === 'https:' && location.hostname === 'tv.ofemed.com.tr' && !/[?&]http\b/.test(location.search)) {
     location.replace('http://' + location.host + location.pathname + (location.search ? location.search + '&http' : '?http'));
     return;
   }
@@ -222,6 +246,10 @@
     }, function (e) { clearTimeout(t); throw e; });
   }
 
+  /* Açılışta internetin tamamı yayına kalsın diye liste, yayın başladıktan sonra yenilenir. */
+  var ilkYenileme = false;
+  function ilkYenile() { if (!ilkYenileme) { ilkYenileme = true; listeyiGuncelle(); } }
+
   var listeZaman = null, listeYukleniyor = false;
   function listeyiGuncelle() {
     if (listeYukleniyor) return;
@@ -249,6 +277,8 @@
     if (ilk) {
       aktifKat = varsayilanKat();
       kanalAc(harita[oku('son', '')] || listeler[aktifKat][0], 0);
+      uyanis = Date.now();
+      if (dik()) menuAc();
       return;
     }
     if (!listeler[aktifKat].length) aktifKat = varsayilanKat();
@@ -268,6 +298,10 @@
   /* ------------------------------ OYNATICI ------------------------------ */
   var hls = null, deneme = 0, durum = 'bos', adaylar = [], sesKapali = false;
   var acilmaZ, bekleZ, tekrarZ, gecisZ;
+  var uyanis = 0, oynadi = false;       // televizyon açıldığında internet birkaç saniye geç gelebilir
+  var acilis = { hls: 0, oynadi: 0 };
+  var sorunlu = TELEFON ? oku('sorunlu', {}) : {};   // telefonda açılmayan kanallar (1 gün hatırlanır)
+  function sorunluMu(k) { return Date.now() - (sorunlu[k.anahtar] || 0) < 86400000; }
   var httpsSayfa = location.protocol === 'https:';
   var dogalHls = !!video.canPlayType('application/vnd.apple.mpegurl') || !!video.canPlayType('application/x-mpegURL');
 
@@ -278,7 +312,7 @@
       if (i >= HLS_JS.length) return tamam();
       var s = document.createElement('script');
       s.src = HLS_JS[i]; s.integrity = HLS_SRI; s.crossOrigin = 'anonymous';
-      s.onload = tamam;
+      s.onload = function () { acilis.hls = performance.now(); tamam(); };
       s.onerror = function () { yukle(i + 1); };
       document.head.appendChild(s);
     })(0);
@@ -294,9 +328,10 @@
     var resmi = resmiAdres(k);
     if (resmi) ekle(hlsVar ? 'hls' : 'dogal', resmi, '-resmi');
     if (hlsVar && !hlsDegil) ekle('hls', http && httpsSayfa ? https : k.url);
-    if (dogalHls || hlsDegil || !hlsVar) ekle('dogal', k.url);
+    if (dogalHls || hlsDegil || !hlsVar) ekle('dogal', TELEFON && httpsSayfa ? https : k.url);
     var onceki = calisan[k.anahtar];
-    a.sort(function (x, y) { return (y.ad === onceki) - (x.ad === onceki); });
+    function puan(x) { return (x.ad === onceki ? 2 : 0) + (IPHONE && x.tur === 'dogal' ? 1 : 0); }
+    a.sort(function (x, y) { return puan(y) - puan(x); });
     return a;
   }
 
@@ -305,7 +340,7 @@
     if (!TANI || !suanki) return;
     gunluk.push(suanki.ad + ' | ' + suanki.url + '\n   -> ' + neden);
     el('tani').textContent = 'Sayfa: ' + location.protocol + ' | hls.js: ' + (window.Hls ? window.Hls.version + (window.Hls.isSupported() ? '' : ' (desteklenmiyor)') : 'YOK') +
-      ' | kendi oynatıcısı: ' + (dogalHls ? 'var' : 'yok') + ' | adres: ' + (simdiki ? simdiki.url : '') + '\n' + gunluk.slice(-5).join('\n');
+      ' | kendi oynatıcısı: ' + (dogalHls ? 'var' : 'yok') + ' | açılış: hls.js ' + (acilis.hls / 1000).toFixed(1) + ' sn, görüntü ' + (acilis.oynadi / 1000).toFixed(1) + ' sn | adres: ' + (simdiki ? simdiki.url : '') + '\n' + gunluk.slice(-5).join('\n');
     goster(el('tani'), true);
   }
 
@@ -326,9 +361,11 @@
       mesaj('');
       bekleZ = setTimeout(function () { mesaj('Kanal açılıyor…'); }, 1000);
     }
-    hlsHazir.then(function () {
+    // Bu kanal geçen sefer televizyonun kendi oynatıcısıyla açıldıysa hls.js'in inmesi beklenmez.
+    var beklemeden = /^dogal/.test(calisan[k.anahtar] || '') && !window.Hls;
+    (beklemeden ? Promise.resolve() : hlsHazir).then(function () {
       if (no !== deneme) return;
-      adaylar = adaylariKur(k, !!(window.Hls && window.Hls.isSupported()));
+      adaylar = adaylariKur(k, beklemeden || !!(window.Hls && window.Hls.isSupported()));
       siradaki();
     });
   }
@@ -344,10 +381,19 @@
     suanki = a;
     if (a.tur === 'dogal') { video.src = a.url; cal(); return; }
 
+    if (!window.Hls) {                    // kendi oynatıcısı açamadı, hls.js ise henüz iniyor
+      hlsHazir.then(function () {
+        if (no !== deneme) return;
+        if (window.Hls && window.Hls.isSupported()) adaylar.unshift(a);
+        siradaki();
+      });
+      return;
+    }
     var H = window.Hls, medyaHata = 0, agHata = 0;
     hls = new H({
       enableWorker: true,
       lowLatencyMode: false,
+      startFragPrefetch: true,             // ilk görüntü daha çabuk gelir
       capLevelToPlayerSize: true,
       maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 10,  // televizyonun belleği az
       liveSyncDurationCount: 3,
@@ -374,7 +420,17 @@
 
   function yayinYok() {
     durum = 'hata';
-    mesaj('Bu kanal şu an yayın yapmıyor', 'Yukarı veya aşağı tuşu ile başka kanala geçebilirsiniz', true);
+    if (!oynadi && Date.now() - uyanis < 25000) {     // cihaz yeni açıldı: hata gösterme, sık dene
+      mesaj('Kanal açılıyor…');
+      tekrarZ = setTimeout(function () { oynat(true); }, 2000);
+      return;
+    }
+    ilkYenile();
+    if (TELEFON && oynadi && navigator.onLine !== false && simdiki) {
+      sorunlu[simdiki.anahtar] = Date.now(); yaz('sorunlu', sorunlu);
+      if (menuAcik) menuCiz();
+    }
+    mesaj('Bu kanal şu an yayın yapmıyor', TELEFON || dik() ? 'Listeden başka bir kanal seçebilirsiniz' : 'Yukarı veya aşağı tuşu ile başka kanala geçebilirsiniz', true);
     tekrarZ = setTimeout(function () { oynat(true); }, YENIDEN_MS);
   }
 
@@ -396,7 +452,10 @@
   video.addEventListener('playing', function () {
     if (durum === 'hata' || !suanki) return;
     clearTimeout(acilmaZ); clearTimeout(bekleZ);
-    durum = 'oynuyor'; donma = 0;
+    durum = 'oynuyor'; donma = 0; oynadi = true;
+    if (!acilis.oynadi) acilis.oynadi = performance.now();
+    setTimeout(ilkYenile, 3000);
+    if (simdiki && sorunlu[simdiki.anahtar]) { delete sorunlu[simdiki.anahtar]; yaz('sorunlu', sorunlu); if (menuAcik) menuCiz(); }
     kaydet('OYNUYOR');
     mesaj('');
     if (simdiki && calisan[simdiki.anahtar] !== suanki.ad) { calisan[simdiki.anahtar] = suanki.ad; yaz('yontem', calisan); }
@@ -409,15 +468,19 @@
   video.addEventListener('ended', function () { if (durum === 'oynuyor') oynat(); });
 
   /* Görüntü 15 saniye donarsa kanal yeniden açılır. */
-  var donma = 0, sonAn = -1;
+  var donma = 0, sonAn = -1, sonTik = Date.now();
+  function uyandi() { uyanis = Date.now(); oynadi = false; if (simdiki) oynat(); }
   setInterval(function () {
+    var ara = Date.now() - sonTik;
+    sonTik = Date.now();
+    if (ara > 30000 && !document.hidden) { uyandi(); return; }   // cihaz uykudan döndü
     if (durum !== 'oynuyor' || document.hidden) { donma = 0; return; }
     if (video.paused) cal();
     donma = video.currentTime === sonAn ? donma + 1 : 0;
     sonAn = video.currentTime;
     if (donma >= 3) { donma = 0; oynat(); }
   }, 5000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && simdiki) oynat(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { sonTik = Date.now(); uyandi(); } });
   window.addEventListener('online', function () {
     if (!kanallar.length) listeyiGuncelle(); else if (durum === 'hata') oynat();
   });
@@ -425,10 +488,12 @@
   /* ------------------------------ KANAL GEÇİŞİ ------------------------------ */
   function kanalAc(k, gecikme) {
     if (!k) return;
+    uyanis = 0;                            // kanalı izleyici seçti: açılmazsa hemen bildirilsin
     var ayni = k === simdiki && durum === 'oynuyor';
     simdiki = k;
     yaz('son', k.anahtar);
     bilgiGoster();
+    if (menuAcik) menuCiz();
     clearTimeout(gecisZ);
     if (ayni) return;
     birak(); durum = 'aciliyor'; mesaj('');
@@ -439,6 +504,7 @@
     if (!l || !l.length) return;
     var i = l.indexOf(simdiki);
     i = i < 0 ? (yon > 0 ? 0 : l.length - 1) : (i + yon + l.length) % l.length;
+    for (var n = l.length; n > 0 && sorunluMu(l[i]); n--) i = (i + yon + l.length) % l.length;
     kanalAc(l[i], 300);
   }
 
@@ -482,7 +548,9 @@
   /* ------------------------------ MENÜ ------------------------------ */
   var menuAcik = false, menuKat = 'Tümü', menuSira = 0, menuZ, menuAcilis = 0;
   function menuListe() { return listeler[menuKat] || []; }
-  function menuSure() { clearTimeout(menuZ); menuZ = setTimeout(menuKapat, MENU_MS); }
+  function dik() { return window.innerHeight > window.innerWidth; }
+  function tamListe() { return TELEFON || dik(); }      // dokunmatikte liste parmakla kaydırılır
+  function menuSure() { clearTimeout(menuZ); if (!dik()) menuZ = setTimeout(menuKapat, MENU_MS); }
 
   function menuAc() {
     if (!kanallar.length) return;
@@ -490,9 +558,12 @@
     menuKat = listeler[aktifKat].length ? aktifKat : 'Tümü';
     menuSira = Math.max(0, menuListe().indexOf(simdiki));
     goster(el('menu'), true);
-    menuCiz(); menuSure();
+    menuCiz(true); menuSure();
   }
-  function menuKapat() { menuAcik = false; clearTimeout(menuZ); goster(el('menu'), false); }
+  function menuKapat() {
+    if (dik()) { if (menuAcik) menuCiz(); return; }     // dik tutuşta liste hep açık
+    menuAcik = false; clearTimeout(menuZ); goster(el('menu'), false);
+  }
 
   function komsuKategori(yon) {        // boş bölümler atlanır, Favoriler her zaman görünür
     var i = KATEGORILER.indexOf(menuKat), n = KATEGORILER.length;
@@ -502,7 +573,7 @@
   function kategoriDegistir(yon) {
     menuKat = komsuKategori(yon);
     menuSira = Math.max(0, menuListe().indexOf(simdiki));
-    menuCiz();
+    menuCiz(true);
   }
   function menuGez(adim, sar) {
     var n = menuListe().length;
@@ -537,33 +608,41 @@
   }
 
   /* Yalnızca ekrana sığan satırlar çizilir; uzun listede de televizyon yavaşlamaz. */
-  function menuCiz() {
-    var l = menuListe(), kap = el('liste');
+  function menuCiz(basaDon) {
+    var l = menuListe(), kap = el('liste'), tam = tamListe(), kaydirma = kap.scrollTop;
+    kap.classList.toggle('tamListe', tam);
     el('katOnce').textContent = '◀ ' + komsuKategori(-1);
     el('katSimdi').textContent = menuKat;
     el('katSonra').textContent = komsuKategori(1) + ' ▶';
     kap.textContent = '';
     goster(el('yardim'), !!l.length);
     if (!l.length) {
-      var bos = parca('div', '', 'Henüz favori kanal yok. Sağ tuş ile başka bölüme geçin, kanalın üzerindeyken sarı tuşa basın.');
+      var bos = parca('div', '', 'Henüz favori kanal yok. ' + (tam ? 'Başka bir bölümde kanalın yanındaki yıldıza dokunun.' : 'Sağ tuş ile başka bölüme geçin, kanalın üzerindeyken sarı tuşa basın.'));
       bos.id = 'bos'; kap.appendChild(bos);
       return;
     }
     var rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     var sigan = Math.max(3, Math.floor((kap.clientHeight + .2 * rem) / (2.7 * rem)));
     var bas = Math.max(0, Math.min(menuSira - Math.floor(sigan / 2), l.length - sigan));
+    if (tam) { bas = 0; sigan = l.length; }
     l.slice(bas, bas + sigan).forEach(function (k, j) {
       var i = bas + j, fav = favoriler.indexOf(k.anahtar) >= 0;
-      var s = parca('div', 'satir' + (i === menuSira ? ' secili' : ''));
+      var s = parca('div', 'satir' + ((tam ? k === simdiki : i === menuSira) ? ' secili' : '') + (sorunluMu(k) ? ' sorunlu' : ''));
       s.setAttribute('data-sira', i);
       s.appendChild(parca('div', 'no', i + 1));
       var logo = parca(k.logo ? 'img' : 'div', 'logo');
-      if (k.logo) { logo.alt = ''; logo.referrerPolicy = 'no-referrer'; logo.onerror = function () { logo.style.visibility = 'hidden'; }; logo.src = k.logo; }
+      if (k.logo) { logo.alt = ''; logo.referrerPolicy = 'no-referrer'; if (tam) logo.loading = 'lazy'; logo.onerror = function () { logo.style.visibility = 'hidden'; }; logo.src = k.logo; }
       s.appendChild(logo);
       s.appendChild(parca('div', 'ad', k.ad));
       s.appendChild(parca('div', 'yildiz' + (fav ? ' dolu' : ''), fav ? '★' : '☆'));
       kap.appendChild(s);
     });
+    if (tam) {
+      var secili = kap.querySelector('.secili');
+      kap.scrollTop = !basaDon ? kaydirma : secili ? secili.offsetTop - kap.offsetTop - kap.clientHeight / 3 : 0;
+      el('yardimYazi').textContent = dik() ? 'Yıldız: favori · Yayına dokun: tam ekran' : 'Yıldıza dokun: favori ekle / çıkar';
+      return;
+    }
     el('yardimYazi').textContent = favoriler.indexOf(l[menuSira].anahtar) >= 0
       ? 'Sarı tuş (veya 0): Favorilerden çıkar' : 'Sarı tuş (veya 0): Favorilere ekle';
   }
@@ -602,10 +681,17 @@
       (c >= 48 && c <= 57 ? String(c - 48) : c >= 96 && c <= 105 ? String(c - 96) : '');
   }
 
-  function tamEkran() {
+  function tamEkran(yatay) {
+    if (dik() && !yatay) return;
     var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!f && yatay && video.webkitEnterFullscreen) { try { video.webkitEnterFullscreen(); } catch (e) {} return; }   // iPhone
     if (!f || document.fullscreenElement || document.webkitFullscreenElement) return;
-    try { var p = f.call(d); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    try {
+      var p = f.call(d);
+      if (p && p.then) p.then(function () {
+        if (yatay && screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   var sonOk = 0;
@@ -657,6 +743,7 @@
     if (Date.now() - sonOk < 400) return;   // OK tuşu hem tuş hem tıklama gönderirse iki kez işlenmesin
     tamEkran();
     if (sesKapali) { sesiAc(); return; }
+    if (dik() && !el('menu').contains(e.target)) { tamEkran(true); return; }
     if (!menuAcik) { menuAc(); return; }
     menuSure();
     var h = e.target, satir = h;
@@ -672,8 +759,33 @@
     if (menuAcik) { menuSure(); menuGez(e.deltaY > 0 ? 1 : -1); }
   });
 
+  /* Dokunmatik: yayın üzerinde kaydırma kanal, liste üzerinde yana kaydırma bölüm değiştirir. */
+  var dokunus = null;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    dokunus = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, menude: el('menu').contains(e.target) } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!dokunus) return;
+    var t = e.changedTouches[0], dx = t.clientX - dokunus.x, dy = t.clientY - dokunus.y, d = dokunus;
+    dokunus = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 50) return;
+    var yana = Math.abs(dx) > 1.5 * Math.abs(dy);
+    if (d.menude) { if (yana) { menuSure(); kategoriDegistir(dx < 0 ? 1 : -1); } return; }
+    if (sesKapali) sesiAc();
+    kanalDegistir((yana ? dx : dy) < 0 ? 1 : -1);
+  }, { passive: true });
+  el('liste').addEventListener('scroll', function () { if (menuAcik) menuSure(); });
+  var yon = dik();
+  window.addEventListener('resize', function () {
+    if (dik() === yon) return;
+    yon = dik();
+    if (yon) menuAc(); else menuKapat();
+  });
+  if (TELEFON || dik()) el('sesYazi').textContent = 'Sesi açmak için ekrana dokunun';
+
   /* Kumandadaki "Geri" bazı cihazlarda tuş yerine sayfa geçmişini kullanır: yanlışlıkla çıkılmasın. */
-  try {
+  if (!TELEFON) try {
     history.pushState(1, '');
     window.addEventListener('popstate', function () {
       history.pushState(1, '');
@@ -722,7 +834,7 @@
   var onbellek = oku('liste', '');
   if (onbellek) listeyiUygula(onbellek);
   if (!kanallar.length) mesaj('Kanallar yükleniyor…');
-  listeyiGuncelle();
+  if (!kanallar.length) ilkYenile(); else setTimeout(ilkYenile, 20000);
 })();
 </script>
 </body>

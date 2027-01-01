@@ -17,6 +17,12 @@ Whale OS (Onvo Smart TV) tarayıcısı için, yaşlı bir kullanıcının uydu a
 
 Kanal numaraları, kanalın seçildiği listeye göre verilir. Uygulama her açılışta Favoriler listesine döner; favori yoksa Ulusal, o da boşsa Tümü kullanılır.
 
+## Telefon
+
+Dik tutuşta yayın üstte, liste altta durur; yayına dokununca tam ekran olur. Yayın üzerinde kaydırmak kanalı, liste üzerinde yana kaydırmak bölümü değiştirir. Telefonda açılmayan kanallar bir gün boyunca soluk gösterilir ve kaydırırken atlanır. Bunların hiçbiri televizyonda etkin değildir.
+
+Telefon düzeninden önceki, televizyonda çalıştığı doğrulanmış sürüm `tv-calisan` etiketindedir.
+
 ## Yayınlama: HTTP mi, HTTPS mi?
 
 Listedeki bazı yayınlar `http://` adreslidir. Sayfa **HTTPS** üzerinden açılırsa tarayıcı bu yayınları engeller (mixed content) ve bunu hiçbir hls.js ayarı kaldıramaz. Uygulama bu durumda sırayla şunları dener:
