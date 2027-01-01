@@ -37,6 +37,9 @@
   #mesajAlt { font-size:1.15rem; color:var(--yazi); margin-top:1rem; }
   #mesajAlt:empty { display:none; }
 
+  #tani { position:fixed; left:1rem; right:1rem; bottom:1rem; z-index:8; font:400 16px/1.4 monospace; text-align:left;
+          white-space:pre-wrap; word-break:break-all; color:#fff; background:#000; padding:.4rem; }
+
   #ses { position:fixed; left:0; right:0; bottom:1.6rem; z-index:15; text-align:center; }
   #ses span { display:inline-block; background:var(--vurgu); color:#000; font-size:1.5rem; padding:.55rem 1.3rem; border-radius:.4rem; }
 
@@ -67,6 +70,7 @@
 <video id="video" autoplay playsinline></video>
 
 <div id="mesaj" class="gizli" role="status"><div id="mesajBaslik"></div><div id="mesajAlt"></div></div>
+<div id="tani" class="gizli"></div>
 <div id="bilgi" class="gizli"><div id="bilgiNo"></div><div id="bilgiAd"></div></div>
 <div id="ses" class="gizli"><span>Sesi açmak için OK tuşuna basın</span></div>
 
@@ -79,6 +83,14 @@
 <script>
 (function () {
   'use strict';
+
+  /* Listedeki http:// yayınlar HTTPS sayfada engellendiği için kendi alan adımızda HTTP sürüme geçilir.
+     ?http işareti, sunucu yeniden HTTPS'e yönlendirirse sonsuz döngüyü önler. */
+  if (location.protocol === 'https:' && location.hostname === 'tv.ofemed.com.tr' && !/[?&]http\b/.test(location.search)) {
+    location.replace('http://' + location.host + location.pathname + (location.search ? location.search + '&http' : '?http'));
+    return;
+  }
+  var TANI = /[?&]tani\b/.test(location.search);   // adresin sonuna ?tani yazılınca hata ayrıntısı gösterilir
 
   /* ------------------------------ AYARLAR ------------------------------ */
   var LISTE = 'https://tinyurl.com/ByteFixRepairs2026';
@@ -275,6 +287,15 @@
     return a;
   }
 
+  var gunluk = [];
+  function kaydet(neden) {
+    if (!TANI || !suanki) return;
+    gunluk.push(suanki.ad + ' | ' + suanki.url + '\n   -> ' + neden);
+    el('tani').textContent = 'Sayfa: ' + location.protocol + ' | hls.js: ' + (window.Hls ? window.Hls.version + (window.Hls.isSupported() ? '' : ' (desteklenmiyor)') : 'YOK') +
+      ' | kendi oynatıcısı: ' + (dogalHls ? 'var' : 'yok') + ' | adres: ' + (simdiki ? simdiki.url : '') + '\n' + gunluk.slice(-5).join('\n');
+    goster(el('tani'), true);
+  }
+
   function birak() {
     deneme++;
     clearTimeout(acilmaZ); clearTimeout(bekleZ); clearTimeout(tekrarZ);
@@ -304,7 +325,7 @@
     if (durum === 'aciliyor' && !el('mesaj').classList.contains('hata')) {
       bekleZ = setTimeout(function () { mesaj('Kanal açılıyor…'); }, 1000);
     }
-    acilmaZ = setTimeout(function () { if (no === deneme) siradaki(); }, ACILMA_MS);
+    acilmaZ = setTimeout(function () { if (no === deneme) { kaydet('süre doldu'); siradaki(); } }, ACILMA_MS);
     suanki = a;
     if (a.tur === 'dogal') { video.src = a.url; cal(); return; }
 
@@ -326,6 +347,7 @@
     hls.on(H.Events.MANIFEST_PARSED, function () { if (no === deneme) cal(); });
     hls.on(H.Events.ERROR, function (_, h) {
       if (no !== deneme || !h.fatal) return;
+      kaydet(h.details + (h.response ? ' HTTP ' + h.response.code : ''));
       if (h.type === H.ErrorTypes.MEDIA_ERROR && medyaHata++ < 2) { hls.recoverMediaError(); return; }
       if (durum === 'oynuyor' && h.type === H.ErrorTypes.NETWORK_ERROR && agHata++ < 3) { hls.startLoad(); return; }
       if (durum === 'oynuyor') oynat(); else siradaki();
@@ -360,11 +382,13 @@
     if (durum === 'hata' || !suanki) return;
     clearTimeout(acilmaZ); clearTimeout(bekleZ);
     durum = 'oynuyor'; donma = 0;
+    kaydet('OYNUYOR');
     mesaj('');
     if (simdiki && calisan[simdiki.anahtar] !== suanki.ad) { calisan[simdiki.anahtar] = suanki.ad; yaz('yontem', calisan); }
   });
   video.addEventListener('error', function () {
     if (hls || !video.getAttribute('src')) return;   // hls.js kendi hatasını bildirir
+    kaydet('video hatası ' + (video.error ? video.error.code + ' ' + (video.error.message || '') : ''));
     if (durum === 'oynuyor') oynat(); else if (durum === 'aciliyor') siradaki();
   });
   video.addEventListener('ended', function () { if (durum === 'oynuyor') oynat(); });

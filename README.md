@@ -32,6 +32,10 @@ En çok kanalın açılması için sayfayı **`http://`** ile yayınlayın:
 
 `http://` sayfada bile, sunucusu CORS izni vermeyen yayınlar hls.js ile açılmaz; bunlarda da televizyonun kendi oynatıcısı denenir.
 
+## Sorun giderme
+
+Adresin sonuna `?tani` ekleyin (`http://tv.ofemed.com.tr/?tani`). Her kanal için denenen yöntem ve hata nedeni ekranda yazar.
+
 ## Ayarlar
 
 Liste adresi, proxy ve süreler `index.html` içindeki `AYARLAR` bölümündedir.
