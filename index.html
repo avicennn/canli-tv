@@ -121,16 +121,16 @@
 
   var KATEGORILER = ['Favoriler', 'Tümü', 'Ulusal', 'Haber', 'Spor', 'Dini', 'Belgesel', 'Eğlence', 'Müzik', 'Çocuk'];
   var KURALLAR = {                  // sadeleştirilmiş (küçük harf, Türkçe karaktersiz) metinde aranır
-    'Ulusal': /ulusal|genel|national|general/,
+    'Ulusal': /ulusal(?!.*yurt disi)|national/,
     'Haber': /haber|news|ekonomi/,
     'Spor': /spor/,
     'Dini': /\bdin\b|\bdini|islam|relig|ilahi|diyanet|kuran/,
     'Belgesel': /belgesel|document/,
-    'Eğlence': /eglence|entertain|sinema|film|movie|dizi|series|yasam|lifestyle/,
+    'Eğlence': /eglence|entertain|sinema|film|movie|dizi|series|yasam|lifestyle|kultur/,
     'Müzik': /muzik|music/,
     'Çocuk': /cocuk|kids|child|cizgi/
   };
-  var ULUSAL_ADLAR = /^(trt ?1|atv|kanal ?d|show|star|now|fox|tv ?8|kanal ?7|beyaz|teve ?2|a2|360|tv ?100)( ?tv)?( ?(f?hd|sd|4k))?$/;
+  var ULUSAL_ADLAR = /^(trt ?1|atv|kanal ?d|show|star|now|fox|tv ?8( ?(5|bucuk))?|kanal ?7|beyaz|teve ?2|a2|360|tv ?100)( ?tv)?( ?(f?hd|sd|4k))?$/;
 
   /* ------------------------------ YARDIMCILAR ------------------------------ */
   function el(id) { return document.getElementById(id); }
