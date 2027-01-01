@@ -104,7 +104,9 @@
   'use strict';
 
   var UA = navigator.userAgent;
-  var TELEFON = /iPhone|iPod|Android.*Mobile/i.test(UA) && !/TV|Whale|BRAVIA|AFT/i.test(UA) && navigator.maxTouchPoints > 0;
+  // Bazı telefonlar kendini masaüstü gibi tanıtır; dik duran dokunmatik ekran da telefon sayılır.
+  var TELEFON = navigator.maxTouchPoints > 0 && !/TV|Whale|BRAVIA|AFT/i.test(UA) &&
+    (/iPhone|iPod|Android.*Mobile/i.test(UA) || window.innerHeight > window.innerWidth);
   var IPHONE = TELEFON && /iPhone|iPod/i.test(UA);
 
   /* Listedeki http:// yayınlar HTTPS sayfada engellendiği için kendi alan adımızda HTTP sürüme geçilir.
@@ -549,7 +551,10 @@
   var menuAcik = false, menuKat = 'Tümü', menuSira = 0, menuZ, menuAcilis = 0;
   function menuListe() { return listeler[menuKat] || []; }
   function dik() { return window.innerHeight > window.innerWidth; }
-  function tamListe() { return TELEFON || dik(); }      // dokunmatikte liste parmakla kaydırılır
+  /* Liste, en son kullanılan kumandaya göre çizilir: ekrana dokunulduysa parmakla kaydırılır,
+     tuşa basıldıysa kumandayla gezilir. */
+  var dokunmatik = TELEFON;
+  function tamListe() { return dokunmatik || dik(); }
   function menuSure() { clearTimeout(menuZ); if (!dik()) menuZ = setTimeout(menuKapat, MENU_MS); }
 
   function menuAc() {
@@ -700,6 +705,7 @@
     var t = tusBul(e);
     if (!t) return;
     e.preventDefault();
+    dokunmatik = false;
     if (t === 'ok') sonOk = Date.now();
     var gezinme = t === 'yukari' || t === 'asagi' || t === 'kUst' || t === 'kAlt';
     if (e.repeat && !gezinme) return;
@@ -763,6 +769,7 @@
   var dokunus = null;
   document.addEventListener('touchstart', function (e) {
     var t = e.touches[0];
+    if (!dokunmatik) { dokunmatik = true; if (menuAcik) menuCiz(true); }
     dokunus = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, menude: el('menu').contains(e.target) } : null;
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
