@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
 <title>Canlı TV</title>
 <!--
   Whale OS 2.x tarayıcısı Chromium 77 tabanlıdır. Bu dosyada bilerek eski sözdizimi kullanılır:
@@ -13,6 +12,7 @@
   :root { --zemin:#070b14; --yuzey:#121a2b; --cizgi:#2c3a57; --yazi:#ffffff; --soluk:#c3cde0; --vurgu:#ffb400; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html { font-size:30px; }
+  @media (max-width:700px) { html { font-size:19px; } }   /* yalnızca telefonda deneme için */
   @media (min-width:1600px) { html { font-size:38px; } }
   html, body { width:100%; height:100%; overflow:hidden; background:#000; }
   body { font-family:Roboto, "Noto Sans", Arial, sans-serif; font-weight:700; color:var(--yazi); line-height:1.2;
@@ -306,6 +306,8 @@
   function oynat(sessizce) {
     birak();
     var no = deneme, k = simdiki;
+    var dene = TANI && /[?&]dene=([^&]+)/.exec(location.search);   // ?tani&dene=ADRES: tek bir yayın adresini sınar
+    if (dene) k = { ad: 'Deneme', anahtar: '?', url: decodeURIComponent(dene[1]) };
     durum = 'aciliyor';
     if (!sessizce) {
       mesaj('');
@@ -543,7 +545,7 @@
       s.setAttribute('data-sira', i);
       s.appendChild(parca('div', 'no', i + 1));
       var logo = parca(k.logo ? 'img' : 'div', 'logo');
-      if (k.logo) { logo.alt = ''; logo.onerror = function () { logo.style.visibility = 'hidden'; }; logo.src = k.logo; }
+      if (k.logo) { logo.alt = ''; logo.referrerPolicy = 'no-referrer'; logo.onerror = function () { logo.style.visibility = 'hidden'; }; logo.src = k.logo; }
       s.appendChild(logo);
       s.appendChild(parca('div', 'ad', k.ad));
       s.appendChild(parca('div', 'yildiz' + (fav ? ' dolu' : ''), fav ? '★' : '☆'));
