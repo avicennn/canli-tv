@@ -21,7 +21,7 @@ Kanal numaraları, kanalın seçildiği listeye göre verilir. Uygulama her aç�
 
 Dik tutuşta yayın üstte, liste altta durur; yayına dokununca tam ekran olur. Yayın üzerinde kaydırmak kanalı, liste üzerinde yana kaydırmak bölümü değiştirir. Telefonda açılmayan kanallar bir gün boyunca soluk gösterilir ve kaydırırken atlanır. Bunların hiçbiri televizyonda etkin değildir.
 
-Telefon düzeninden önceki, televizyonda çalıştığı doğrulanmış sürüm `tv-calisan` etiketindedir.
+Telefon düzeninden önceki, televizyonda çalıştığı doğrulanmış sürüm `b45f214` numaralı kayıttır (commit).
 
 ## Yayınlama: HTTP mi, HTTPS mi?
 
