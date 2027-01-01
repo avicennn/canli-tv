@@ -34,7 +34,9 @@ En çok kanalın açılması için sayfayı **`http://`** ile yayınlayın:
 
 ## Sorun giderme
 
-Adresin sonuna `?tani` ekleyin (`http://tv.ofemed.com.tr/?tani`). Her kanal için denenen yöntem ve hata nedeni ekranda yazar.
+Adresin sonuna `?tani` ekleyin (`http://tv.ofemed.com.tr/?tani`). Her kanal için denenen yöntem ve hata nedeni ekranda yazar. `?tani&dene=ADRES` tek bir yayın adresini sınar.
+
+`?tara` listedeki bütün kanalları sırayla sınar ve hangilerinin web sayfasında açıldığını listeler.
 
 ## Ayarlar
 

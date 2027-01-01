@@ -97,6 +97,17 @@
   // Kısa linkin yönlendiği asıl adres. tinyurl CORS izni vermezse proxy'ye kalmadan buradan alınır.
   var LISTE_ASIL = 'https://gist.githubusercontent.com/ByteFixRepairs/194e9e3a08075befa1703f02d4af82ad/raw/ByteFixRepairsTurkIPTV.m3u';
   var PROXY = 'https://api.allorigins.win/raw?url=';
+  /* Listedeki adresi web sayfasında açılmayan kanallar için yayıncının kendi sunucusu. Önce bunlar denenir.
+     Anahtar: kanal adının küçük harfli, Türkçe karaktersiz hâli. */
+  var RESMI = {
+    'trt 1': 'trt1', 'trt 2': 'trt2', 'trt haber': 'trthaber', 'trt spor': 'trtspor1', 'trt spor yildiz': 'trtspor2',
+    'trt cocuk': 'trtcocuk', 'trt belgesel': 'trtbelgesel', 'trt muzik': 'trtmuzik', 'trt avaz': 'trtavaz',
+    'trt turk': 'trtturk', 'trt kurdi': 'trtkurdi', 'trt arabi': 'trtarabi', 'trt world': 'trtworld'
+  };
+  function resmiAdres(k) {
+    var ad = RESMI[sade(k.ad).replace(/ (f?hd|sd|4k)$/, '').replace(/^trt(?=\S)/, 'trt ')];
+    return ad ? 'https://tv-' + ad + '.medya.trt.com.tr/master.m3u8' : '';
+  }
   var HLS_JS = [
     'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
     'https://unpkg.com/hls.js@1.5.20/dist/hls.min.js'
@@ -279,7 +290,9 @@
   function adaylariKur(k, hlsVar) {
     var a = [], http = /^http:/i.test(k.url), https = k.url.replace(/^http:/i, 'https:');
     var hlsDegil = /\.(mp4|webm|mpd|ts)(\?|$)/i.test(k.url);
-    function ekle(tur, url) { a.push({ tur: tur, url: url, ad: tur + (url === k.url ? '' : '-https') }); }
+    function ekle(tur, url, ek) { a.push({ tur: tur, url: url, ad: tur + (ek || (url === k.url ? '' : '-https')) }); }
+    var resmi = resmiAdres(k);
+    if (resmi) ekle(hlsVar ? 'hls' : 'dogal', resmi, '-resmi');
     if (hlsVar && !hlsDegil) ekle('hls', http && httpsSayfa ? https : k.url);
     if (dogalHls || hlsDegil || !hlsVar) ekle('dogal', k.url);
     var onceki = calisan[k.anahtar];
@@ -668,7 +681,44 @@
     });
   } catch (e) {}
 
+  /* ------------------------------ TARAMA (?tara) ------------------------------ */
+  function tara() {
+    var sonuc = [], sira = 0, acik = 0, t = el('tani');
+    t.style.top = '1rem'; t.style.overflow = 'auto'; goster(t, true);
+    function bak(url) {
+      if (httpsSayfa) url = url.replace(/^http:/i, 'https:');
+      return new Promise(function (tamam) {
+        var x = new XMLHttpRequest();
+        x.open('GET', url, true); x.timeout = 10000;
+        x.onload = function () { tamam(x.status === 200 ? (/^\s*#EXTM3U/.test(x.responseText) ? 'ACIK' : 'bicim') : 'HTTP ' + x.status); };
+        x.onerror = function () { tamam('izin yok'); };
+        x.ontimeout = function () { tamam('sure'); };
+        try { x.send(); } catch (e) { tamam('izin yok'); }
+      });
+    }
+    function yazdir() {
+      var n = sonuc.filter(function (r) { return r && r.indexOf('ACIK') >= 0; }).length;
+      t.textContent = (sonuc.filter(Boolean).length === kanallar.length ? 'TARAMA BITTI ' : 'TARANIYOR ') +
+        n + ' / ' + kanallar.length + ' | ' + location.protocol + '\n' + sonuc.filter(Boolean).join('\n');
+    }
+    function sonraki() {
+      while (acik < 6 && sira < kanallar.length) (function (i) {
+        var k = kanallar[i], r = resmiAdres(k);
+        acik++;
+        Promise.all([bak(k.url), r ? bak(r) : '']).then(function (c) {
+          sonuc[i] = k.ad + ' [' + k.grup + '] ' + c[0] + (r ? ' | resmi: ' + c[1] : '') + (c[0] === 'ACIK' ? '' : ' ' + k.url);
+          acik--; yazdir(); sonraki();
+        });
+      })(sira++);
+    }
+    sonraki();
+  }
+
   /* ------------------------------ BAŞLAT ------------------------------ */
+  if (/[?&]tara\b/.test(location.search)) {
+    var tarandi = false;
+    kanalAc = function () { if (!tarandi) { tarandi = true; tara(); } };
+  }
   var onbellek = oku('liste', '');
   if (onbellek) listeyiUygula(onbellek);
   if (!kanallar.length) mesaj('Kanallar yükleniyor…');
